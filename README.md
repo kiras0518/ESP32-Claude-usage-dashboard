@@ -129,11 +129,8 @@ the Proxy through Tailscale Funnel or another public HTTPS reverse proxy.
 
 The repository currently contains development-only local files and a nested
 `syrtis-main/` reference directory. Review those before the first public push;
-the reference project is not required to build this dashboard. Add and verify the
-intended `LICENSE` file before publishing if this project is to be released under
-MIT or another license.
+the reference project is not required to build this dashboard.
 
 ## License
 
-The intended license has not yet been committed as a root `LICENSE` file. Choose
-and add the public license before the first release.
+[MIT](LICENSE)
