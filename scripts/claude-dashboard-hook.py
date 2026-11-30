@@ -126,23 +126,105 @@ def normalize(raw):
     return out
 
 
+# Events after which the transcript holds a fresh assistant turn worth reporting.
+# The statusLine wrapper normally supplies metrics, but hosts that never run a
+# statusLine command (e.g. the Claude desktop app) only deliver hook events.
+TRANSCRIPT_METRIC_EVENTS = {"prompt", "tool_start", "tool_end", "done"}
+TRANSCRIPT_TAIL_BYTES = 256 * 1024
+MAX_METRIC = 2_000_000
+
+
+def _last_usage(path):
+    """Return (model, usage) of the newest main-chain assistant turn, or None."""
+    with open(path, "rb") as fh:
+        fh.seek(0, os.SEEK_END)
+        size = fh.tell()
+        fh.seek(max(0, size - TRANSCRIPT_TAIL_BYTES))
+        lines = fh.read().splitlines()
+    if size > TRANSCRIPT_TAIL_BYTES:
+        lines = lines[1:]   # first line is likely cut mid-record
+    for line in reversed(lines):
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(entry, dict) or entry.get("type") != "assistant":
+            continue
+        if entry.get("isSidechain"):
+            continue
+        message = entry.get("message")
+        if not isinstance(message, dict):
+            continue
+        usage = message.get("usage")
+        model = message.get("model")
+        if isinstance(usage, dict) and isinstance(model, str) and not model.startswith("<"):
+            return model, usage
+    return None
+
+
+def transcript_metrics(raw, event):
+    """Build a sanitized metrics event from the transcript's last usage block."""
+    if event not in TRANSCRIPT_METRIC_EVENTS or not isinstance(raw, dict):
+        return None
+    path = raw.get("transcript_path")
+    if not isinstance(path, str) or not path:
+        return None
+    try:
+        found = _last_usage(Path(path).expanduser())
+    except OSError:
+        return None
+    if not found:
+        return None
+    model, usage = found
+    total = 0
+    for key in ("input_tokens", "cache_creation_input_tokens",
+                "cache_read_input_tokens", "output_tokens"):
+        value = _metric(usage.get(key), MAX_METRIC)
+        total += value or 0
+    out = {"event": "metrics"}
+    name = _model_name(model)
+    if name:
+        out["model"] = name
+    if total:
+        out["contextTokens"] = min(MAX_METRIC, total)
+    return out if len(out) > 1 else None
+
+
+def build_payloads(raw):
+    payload = normalize(raw)
+    if not payload:
+        return []
+    payloads = [payload]
+    metrics = transcript_metrics(raw, payload["event"])
+    if metrics:
+        payloads.append({
+            "v": 1, "sessionId": payload["sessionId"],
+            "project": payload["project"], **metrics,
+        })
+    return payloads
+
+
+def _post(base, payload):
+    body = json.dumps(payload, separators=(",", ":")).encode()
+    headers = {"Content-Type": "application/json"}
+    token = os.environ.get("CLAUDE_DASH_TOKEN", "")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(
+        f"{base}/state", data=body, method="POST", headers=headers)
+    urllib.request.urlopen(request, timeout=2).close()
+
+
 def main():
     try:
         raw = json.load(sys.stdin)
-        payload = normalize(raw)
         base = os.environ.get("CLAUDE_DASH_URL", "").rstrip("/")
         if base.endswith("/usage"):
             base = base[:-6]
-        if not payload or not base:
+        if not base:
             return 0
-        body = json.dumps(payload, separators=(",", ":")).encode()
-        headers = {"Content-Type": "application/json"}
-        token = os.environ.get("CLAUDE_DASH_TOKEN", "")
-        if token:
-            headers["Authorization"] = f"Bearer {token}"
-        request = urllib.request.Request(
-            f"{base}/state", data=body, method="POST", headers=headers)
-        urllib.request.urlopen(request, timeout=2).close()
+        for payload in build_payloads(raw):
+            _post(base, payload)
     except Exception:  # A dashboard must never delay or break Claude Code.
         pass
     return 0
