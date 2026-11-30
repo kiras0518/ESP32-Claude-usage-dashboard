@@ -41,8 +41,9 @@
 ## 資料最小化
 
 Hook normalizer 只傳送有限且清理後的狀態：專案名稱、工具名稱、專案相對路徑、
-task counters、模型與 context metrics。不會讀取 session transcript，也不會傳送
-prompt、模型輸出、工具輸出、Cookie、token、shell 指令或絕對路徑。Hook 與
+task counters、模型與 context metrics。沒有 status line 可用時，hook 只會讀取本機
+session transcript 的檔尾，從最新一筆 assistant 回應取出模型 ID 與四個 token 計數。
+不會傳送 prompt、模型輸出、工具輸出、Cookie、token、shell 指令、transcript 路徑或絕對路徑。Hook 與
 status-line delivery 會 fail-open，不讓 Proxy 故障阻塞 Claude Code。
 
 Proxy 回傳正規化使用量百分比、重設時間與即時狀態快照，不提供控制 Claude Code 的通道。

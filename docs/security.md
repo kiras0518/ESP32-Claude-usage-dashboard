@@ -45,9 +45,11 @@ subscription usage endpoint with HTTP 403.
 ## Data minimization
 
 The hook normalizer sends only bounded, sanitized state: project name, tool name,
-project-relative target, task counters, model, and context metrics. It does not
-read session transcripts and does not send prompts, model output, tool output,
-cookies, tokens, shell commands, or absolute paths. Hook and status-line delivery
+project-relative target, task counters, model, and context metrics. To recover
+model and context metrics when no status line runs, it reads only the tail of
+the local session transcript and extracts the model ID and four token counters
+from the latest assistant turn. It does not send prompts, model output, tool
+output, cookies, tokens, shell commands, transcript paths, or absolute paths. Hook and status-line delivery
 fail open so a Proxy outage does not block Claude Code.
 
 The Proxy returns normalized usage percentages, reset timestamps, and the live

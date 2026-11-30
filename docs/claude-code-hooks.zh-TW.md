@@ -6,6 +6,7 @@
 Anthropic /api/oauth/usage ──> Proxy /usage ──> ESP32 使用量畫面
 Claude Code hooks ───────────> Proxy /state ──> ESP32 狀態畫面
 Claude Code status line ─────> Proxy /state ──> 模型/context metrics
+Claude Code hooks（備援）────> Proxy /state ──> 模型/context metrics
 ```
 
 因此 `/usage` 正常，不代表 Thinking、Model、Tokens 一定會有資料。
@@ -75,6 +76,20 @@ Thinking 畫面的 Model 與 Tokens 來自 Claude Code 的 structured status-lin
 Wrapper 會把相同 stdin 傳給原本的 command，保留 stdout、stderr 與 exit code，並
 平行傳送 metrics。`contextTokens` 是最近一次確認的 context 快照，不是模型串流
 期間即時增加的 token 計數；過舊的 metrics 會標成 stale，而不是顯示猜測值。
+
+### 沒有 status line 時（Claude 桌面 app）
+
+Claude 桌面 app 不會執行 `statusLine` command，所以 wrapper 在桌面 app 下不會送出
+metrics。作為備援，lifecycle hook 會在 `UserPromptSubmit`、`PreToolUse`、
+`PostToolUse` 與 `Stop` 之後讀取 session transcript 檔尾，以最新一筆主對話
+assistant 回應送出 metrics 事件：
+
+- `model`：縮短後的模型 ID（例如 `Opus 5.5`）。
+- `contextTokens`：`input_tokens + cache_creation_input_tokens +
+  cache_read_input_tokens + output_tokens`。
+
+Transcript 沒有 `contextWindow` 與 `contextPct`，這條路徑下兩者維持 `0`；Thinking
+畫面沒有用到它們。若 status line 也有執行，兩條路徑回報同一個 session，以最新的值為準。
 
 ## 驗證即時狀態路徑
 

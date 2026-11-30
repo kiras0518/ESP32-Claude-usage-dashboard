@@ -98,8 +98,15 @@ curl -sS -H "Authorization: Bearer <AUTH_TOKEN>" \
 
 During a Claude Code activity, `state` should be `thinking` or `working`. For
 metrics, check `metricsAvailable`, `model`, `contextTokens`, and `metricsAgeSec`.
-If state changes but metrics do not, configure the status-line wrapper in
-[Claude Code hooks](claude-code-hooks.md). If neither changes, check that Claude
+If state changes but metrics do not:
+
+- In the terminal CLI, configure the status-line wrapper in
+  [Claude Code hooks](claude-code-hooks.md).
+- In the Claude desktop app, no status line runs. Make sure the hook script is
+  current and is registered for `UserPromptSubmit`, `PreToolUse`,
+  `PostToolUse`, and `Stop`; it reads metrics from the session transcript.
+
+If neither changes, check that Claude
 Code was launched with `CLAUDE_DASH_URL`/`CLAUDE_DASH_TOKEN`, the hook path is
 correct, and Claude Code was restarted after editing `settings.json`.
 

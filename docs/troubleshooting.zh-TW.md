@@ -91,8 +91,14 @@ curl -sS -H "Authorization: Bearer <AUTH_TOKEN>" \
 
 Claude Code 活動中 `state` 應為 `thinking` 或 `working`。請檢查
 `metricsAvailable`、`model`、`contextTokens` 與 `metricsAgeSec`。如果 state 有變
-但 metrics 沒有，請依[Claude Code hooks](claude-code-hooks.zh-TW.md)設定 status-line
-wrapper。如果兩者都沒變，檢查啟動 Claude Code 的環境變數、hook 路徑與是否已重啟
+但 metrics 沒有：
+
+- 終端機 CLI：依[Claude Code hooks](claude-code-hooks.zh-TW.md)設定 status-line wrapper。
+- Claude 桌面 app：不會執行 status line。確認 hook script 是新版，且已註冊在
+  `UserPromptSubmit`、`PreToolUse`、`PostToolUse` 與 `Stop`；hook 會從 session
+  transcript 讀取 metrics。
+
+如果兩者都沒變，檢查啟動 Claude Code 的環境變數、hook 路徑與是否已重啟
 Claude Code。
 
 舊版直接 Cookie 模式無法顯示 Claude Code 即時狀態。

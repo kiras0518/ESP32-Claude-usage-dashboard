@@ -16,7 +16,7 @@
 
 - 顯示 5 小時與 7 天使用量；Usage 頁以台北時間（UTC+8）顯示重置時刻與最後更新時間。
 - 顯示 Claude Code 的 **Thinking**、**Working**、**Done** 與 **Stopped** 狀態。
-- Claude Code 有提供這些指標時，顯示目前模型與最新的 status-line context token 快照。
+- 顯示目前模型與最新的 context token 快照：來自 status line；沒有 status line 時（例如 Claude 桌面 app）改從 session transcript 讀取。
 - Proxy 暫時離線時保留最後一次成功的使用量資料。
 - 提供僅限裝置 AP 使用的設定入口：`http://192.168.4.1`。
 - 支援推薦的 Proxy 模式，以及舊版直接 Cookie 模式。

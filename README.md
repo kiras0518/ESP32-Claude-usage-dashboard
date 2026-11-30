@@ -16,8 +16,8 @@ usage windows and sanitized Claude Code activity on the board's 320×170 LCD.
 
 - Displays 5-hour and 7-day utilization; the Usage page shows reset times and the last update in Taipei time (UTC+8).
 - Shows **Thinking**, **Working**, **Done**, and **Stopped** states from Claude Code.
-- Shows the current model and the latest status-line context-token snapshot when
-  Claude Code supplies those metrics.
+- Shows the current model and the latest context-token snapshot, from the status
+  line or, when none runs (e.g. the Claude desktop app), from the session transcript.
 - Keeps the last successful usage result while the proxy is temporarily offline.
 - Provides an AP-only setup portal at `http://192.168.4.1`.
 - Supports a recommended Proxy mode and a legacy direct-cookie mode.

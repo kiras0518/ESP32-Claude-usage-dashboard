@@ -6,6 +6,7 @@ Usage percentages and live Claude Code status are separate paths:
 Anthropic /api/oauth/usage ──> Proxy /usage ──> ESP32 usage screen
 Claude Code hooks ───────────> Proxy /state ──> ESP32 state screen
 Claude Code status line ─────> Proxy /state ──> model/context metrics
+Claude Code hooks (fallback) ─> Proxy /state ──> model/context metrics
 ```
 
 This distinction is important: a working `/usage` endpoint does not prove that
@@ -87,6 +88,21 @@ source of truth for Claude Code itself.
 `contextTokens` is the latest confirmed context snapshot. It is not a live count
 of tokens while a model is streaming. The dashboard marks old metrics as stale;
 that is preferable to showing an invented value.
+
+### Without a status line (Claude desktop app)
+
+The Claude desktop app does not run `statusLine` commands, so the wrapper never
+sends metrics there. As a fallback, the lifecycle hook reads the tail of the
+session transcript after `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, and
+`Stop`, and sends a metrics event with the latest main-chain assistant turn:
+
+- `model`: the model ID, shortened (for example `Opus 5.5`).
+- `contextTokens`: `input_tokens + cache_creation_input_tokens +
+  cache_read_input_tokens + output_tokens`.
+
+`contextWindow` and `contextPct` are not in the transcript and stay `0` on this
+path. The Thinking screen does not use them. When the status line also runs,
+both paths report the same session and the newest value wins.
 
 ## Verify the live path
 
