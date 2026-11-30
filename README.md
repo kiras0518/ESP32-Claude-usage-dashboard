@@ -14,7 +14,7 @@ usage windows and sanitized Claude Code activity on the board's 320×170 LCD.
 
 ## What it does
 
-- Displays 5-hour, 7-day, and optional 7-day Opus utilization.
+- Displays 5-hour and 7-day utilization; the Usage page shows reset times and the last update in Taipei time (UTC+8).
 - Shows **Thinking**, **Working**, **Done**, and **Stopped** states from Claude Code.
 - Shows the current model and the latest status-line context-token snapshot when
   Claude Code supplies those metrics.

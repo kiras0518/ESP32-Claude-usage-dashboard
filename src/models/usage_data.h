@@ -16,7 +16,7 @@ struct UsageData {
     bool       valid;
     bool       stale;
     uint8_t    activity;       // ClaudeActivity
-    char       timestamp[20];  // device uptime when last fetched, e.g. "T+00:05:23"
+    char       timestamp[20];  // Taipei time (UTC+8) of last fetch, e.g. "14:32:05"; "--:--:--" before NTP sync
     char       model[24];      // current model display name, e.g. "Fable"
     uint16_t   nextRefreshSec; // seconds until the proxy next fetches fresh (0 if unknown)
     UsageBlock fiveHour;

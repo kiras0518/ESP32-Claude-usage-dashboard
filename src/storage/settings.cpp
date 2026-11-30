@@ -16,7 +16,6 @@ static void applyDefaults(Settings& s) {
     s.showUsagePct   = true;
     s.showProgressBar = true;
     s.show7dPct      = true;
-    s.show7dOpus     = false;
     s.showResetTime  = true;
     s.schemaVersion  = PREFS_VER;
 }

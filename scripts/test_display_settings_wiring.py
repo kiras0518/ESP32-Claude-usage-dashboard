@@ -16,7 +16,6 @@ class DisplaySettingsWiringTests(unittest.TestCase):
             "showUsagePct",
             "showProgressBar",
             "show7dPct",
-            "show7dOpus",
             "showResetTime",
         ):
             self.assertIn(
@@ -24,9 +23,9 @@ class DisplaySettingsWiringTests(unittest.TestCase):
             )
 
         self.assertIn("if(options.show7dPct)", preview)
-        self.assertIn("if(options.show7dOpus)", preview)
-        self.assertIn("if(options.showProgressBar&&r[1].available)", preview)
-        self.assertIn("if(options.showResetTime)", preview)
+        self.assertNotIn("show7dOpus", source)
+        self.assertIn("if(options.showProgressBar&&b.available)", preview)
+        self.assertIn("if(options.showResetTime&&b.resetsAt)", preview)
 
     def test_firmware_renderer_uses_every_display_setting(self):
         source = (ROOT / "src/display/display.cpp").read_text()
@@ -36,11 +35,12 @@ class DisplaySettingsWiringTests(unittest.TestCase):
             "if (g_settings.showProgressBar && u.available)",
             "if (g_settings.showProgressBar && block.available)",
             "if (g_settings.show7dPct)",
-            "if (g_settings.show7dOpus)",
             "if (g_settings.showResetTime && u.resetsAt[0])",
             "if (g_settings.showResetTime && block.resetsAt[0])",
         ):
             self.assertIn(condition, source)
+        self.assertNotIn("show7dOpus", source)
+        self.assertNotIn("\"OPUS\"", source)
 
     def test_saved_settings_trigger_immediate_display_update(self):
         main = (ROOT / "src/main.cpp").read_text()

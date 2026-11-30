@@ -9,7 +9,7 @@
 | **Working** | A tool is running; shows tool, target, task progress, and elapsed time |
 | **Done** | A session completed; shown briefly as an acknowledgement |
 | **Stopped** | Claude Code reports an error/failure; dismiss with a button |
-| **Usage** | Manual detail page with 5-hour, 7-day, and optional Opus rows |
+| **Usage** | Manual detail page with 5-hour and 7-day cards (percent, bar, countdown, reset time) and last update in Taipei time |
 | **Offline** | Configured Proxy is unreachable; last usage data is retained |
 | **Sleep** | Manual sleep or ten minutes without interaction |
 
@@ -43,7 +43,6 @@ device AP. Secret values are write-only and are not returned by `GET /api/settin
 | Primary % | Enabled | Show 5-hour or fallback 7-day percentage |
 | Progress Bar | Enabled | Show usage bars; Working task progress is always shown |
 | 7-day % | Enabled | Show the 7-day row on the detail screen |
-| 7-day Opus % | Disabled | Show the 7-day Opus row when available |
 | Reset Time | Enabled | Show reset countdowns |
 
 ## Portal API

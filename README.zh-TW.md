@@ -14,7 +14,7 @@
 
 ## 目前功能
 
-- 顯示 5 小時、7 天，以及可選的 7 天 Opus 使用量。
+- 顯示 5 小時與 7 天使用量；Usage 頁以台北時間（UTC+8）顯示重置時刻與最後更新時間。
 - 顯示 Claude Code 的 **Thinking**、**Working**、**Done** 與 **Stopped** 狀態。
 - Claude Code 有提供這些指標時，顯示目前模型與最新的 status-line context token 快照。
 - Proxy 暫時離線時保留最後一次成功的使用量資料。

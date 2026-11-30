@@ -6,6 +6,17 @@
 #include "isrg_root_x1.h"
 #include <string.h>
 #include <Arduino.h>
+#include <time.h>
+
+// Wall-clock time of the last successful fetch, in the device's local zone
+// (TZ=CST-8 is set in main.cpp, so this is Taipei time, UTC+8).
+static void stampFetchTime(char* out, size_t len) {
+    time_t now = time(nullptr);
+    if (now < 1000000000L) { snprintf(out, len, "--:--:--"); return; }  // NTP not synced yet
+    struct tm local;
+    localtime_r(&now, &local);
+    strftime(out, len, "%H:%M:%S", &local);
+}
 
 // If the stored value already looks like a full cookie string (contains '=' or ';'),
 // send it as-is. Otherwise assume it's just the sessionKey value and prepend the name.
@@ -140,9 +151,7 @@ bool apiFetch(UsageData& out, const char* sessionKey, char* orgId, size_t orgIdL
         }
     }
 
-    unsigned long sec = millis() / 1000;
-    snprintf(out.timestamp, sizeof(out.timestamp), "T+%02lu:%02lu:%02lu",
-             sec / 3600, (sec % 3600) / 60, sec % 60);
+    stampFetchTime(out.timestamp, sizeof(out.timestamp));
 
     out.valid = true;
     return true;
@@ -232,9 +241,7 @@ bool apiFetchProxy(UsageData& out, const char* url, const char* token, bool forc
     out.stale = doc["stale"] | false;
     if (out.stale) Serial.println("[Proxy] serving stale cache");
 
-    unsigned long sec = millis() / 1000;
-    snprintf(out.timestamp, sizeof(out.timestamp), "T+%02lu:%02lu:%02lu",
-             sec / 3600, (sec % 3600) / 60, sec % 60);
+    stampFetchTime(out.timestamp, sizeof(out.timestamp));
     out.valid = true;
     return true;
 }

@@ -241,25 +241,49 @@ static void drawError(uint32_t t) {
     text(msg, 172, 82, COL_MUTED); buttonTabs("Dismiss", "Dismiss");
 }
 
-static void detailRow(const char* label, const UsageBlock& block, int y) {
-    text(label, 14, y, COL_MUTED); char pct[10];
-    if (block.available) snprintf(pct, sizeof(pct), "%u%%", block.utilization); else snprintf(pct, sizeof(pct), "N/A");
-    text(pct, 122, y, block.available ? usageColor(block.utilization) : COL_MUTED, TR_DATUM);
-    if (g_settings.showProgressBar && block.available) drawUsageBar(142, y + 4, 100, block.utilization);
+// Countdown for the USAGE cards: "2:15" under a day, "3d 4h" beyond.
+static void cardCountdown(time_t now, time_t at, char* out, size_t len) {
+    uint32_t sec = at > now ? (uint32_t)(at - now) : 0;
+    if (sec >= 86400UL) snprintf(out, len, "%lud %luh", (unsigned long)(sec / 86400), (unsigned long)((sec % 86400) / 3600));
+    else snprintf(out, len, "%lu:%02lu", (unsigned long)(sec / 3600), (unsigned long)((sec % 3600) / 60));
+}
+
+// One limit card (60 px tall): label + absolute reset time (Taipei) on top,
+// big percentage + bar + countdown below.
+static void usageCard(const char* label, const UsageBlock& block, int y) {
+    text(label, 14, y, COL_MUTED);
+    time_t now = time(nullptr), at = parseIsoUtc(block.resetsAt);
+    bool clockOk = now > 1000000000L && at;
     if (g_settings.showResetTime && block.resetsAt[0]) {
-        char cd[16]; resetCountdown(block.resetsAt, cd, sizeof(cd)); text(cd, 306, y, COL_TEXT, TR_DATUM);
+        char when[24] = "resets --:--";
+        if (clockOk) {
+            struct tm local; localtime_r(&at, &local);
+            strftime(when, sizeof(when), at - now >= 86400 ? "resets %m/%d %H:%M" : "resets %H:%M", &local);
+        }
+        text(when, 306, y, COL_MUTED, TR_DATUM);
+    }
+    char pct[8];
+    if (block.available) snprintf(pct, sizeof(pct), "%u%%", block.utilization); else snprintf(pct, sizeof(pct), "--");
+    text(pct, 14, y + 20, block.available ? usageColor(block.utilization) : COL_MUTED, TL_DATUM, 4);
+    if (g_settings.showProgressBar && block.available) drawUsageBar(96, y + 29, 156, block.utilization);
+    if (g_settings.showResetTime && block.resetsAt[0]) {
+        char cd[16] = "--:--"; if (clockOk) cardCountdown(now, at, cd, sizeof(cd));
+        text(cd, 306, y + 25, COL_TEXT, TR_DATUM);
     }
 }
 
 static void drawUsageDetail() {
-    topBar("USAGE"); text("LIMIT", 14, 30, COL_MUTED); text("USED", 122, 30, COL_MUTED, TR_DATUM);
-    if (g_settings.showResetTime) text("RESET", 306, 30, COL_MUTED, TR_DATUM);
-    detailRow("5 HOURS", g_usage.fiveHour, 58);
-    int y = 91;
-    if (g_settings.show7dPct) { detailRow("7 DAYS", g_usage.sevenDay, y); y += 33; }
-    if (g_settings.show7dOpus) detailRow("OPUS", g_usage.sevenDayOpus, y);
-    text(g_usage.stale ? "STALE DATA" : "LIVE DATA", 14, 154, g_usage.stale ? COL_AMBER : COL_GREEN);
-    text(g_usage.timestamp, 242, 154, COL_MUTED, TR_DATUM);
+    topBar("USAGE");
+    usageCard("5 HOURS", g_usage.fiveHour, 26);
+    if (g_settings.show7dPct) {
+        g_spr.drawFastHLine(14, 87, 292, COL_TRACK);
+        usageCard("7 DAYS", g_usage.sevenDay, 92);
+    }
+    uint16_t stateCol = g_usage.stale ? COL_AMBER : COL_GREEN;
+    g_spr.fillCircle(18, 162, 3, stateCol);
+    text(g_usage.stale ? "STALE" : "LIVE", 26, 155, stateCol);
+    char updated[32]; snprintf(updated, sizeof(updated), "updated %s", g_usage.timestamp[0] ? g_usage.timestamp : "--:--:--");
+    text(updated, 76, 155, COL_MUTED);
     buttonTabs("Back", "Sleep");
 }
 

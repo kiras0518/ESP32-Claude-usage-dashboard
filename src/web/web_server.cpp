@@ -77,7 +77,6 @@ canvas{border:2px solid #44403c;border-radius:6px;display:block;margin:0 auto;im
   <label class="toggle"><input type="checkbox" id="showUsagePct"> Primary % (5h or 7d)</label>
   <label class="toggle"><input type="checkbox" id="showProgressBar"> Progress Bar</label>
   <label class="toggle"><input type="checkbox" id="show7dPct"> 7-day %</label>
-  <label class="toggle"><input type="checkbox" id="show7dOpus"> 7-day Opus %</label>
   <label class="toggle"><input type="checkbox" id="showResetTime"> Reset Time</label>
 </div>
 
@@ -153,7 +152,6 @@ async function loadSettings() {
     document.getElementById('showUsagePct').checked   = !!cfg.showUsagePct;
     document.getElementById('showProgressBar').checked = !!cfg.showProgressBar;
     document.getElementById('show7dPct').checked      = !!cfg.show7dPct;
-    document.getElementById('show7dOpus').checked     = !!cfg.show7dOpus;
     document.getElementById('showResetTime').checked  = !!cfg.showResetTime;
     const wifi = cfg.wifi || [];
     const list = document.getElementById('wifiList');
@@ -194,7 +192,6 @@ async function saveSettings() {
     showUsagePct:    document.getElementById('showUsagePct').checked,
     showProgressBar: document.getElementById('showProgressBar').checked,
     show7dPct:       document.getElementById('show7dPct').checked,
-    show7dOpus:      document.getElementById('show7dOpus').checked,
     showResetTime:   document.getElementById('showResetTime').checked,
     proxyUrl:        document.getElementById('proxyUrl').value.trim(),
     refreshMs:       parseInt(document.getElementById('refreshMs').value) || 30000,
@@ -268,24 +265,28 @@ function drawPreview() {
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W * S, H * S);
   const d = live.dashboard || {}, screen = d.screen || 'idle';
-  const fh = live.fiveHour || {}, sd = live.sevenDay || {}, so = live.sevenDayOpus || {};
+  const fh = live.fiveHour || {}, sd = live.sevenDay || {};
   const options = {
     showUsagePct: document.getElementById('showUsagePct').checked,
     showProgressBar: document.getElementById('showProgressBar').checked,
     show7dPct: document.getElementById('show7dPct').checked,
-    show7dOpus: document.getElementById('show7dOpus').checked,
     showResetTime: document.getElementById('showResetTime').checked,
   };
   const font = (n, bold=false) => ctx.font = (bold ? 'bold ' : '') + (n*S) + 'px monospace';
   const label = (v,x,y,c=TEXT,n=12,b=false) => { ctx.fillStyle=c; font(n,b); ctx.fillText(v || '',x*S,y*S); };
   const bar = (x,y,w,p) => { ctx.fillStyle='#292524';ctx.fillRect(x*S,y*S,w*S,7*S);ctx.fillStyle=p>80?'#f87171':p>60?'#fbbf24':GREEN;ctx.fillRect(x*S,y*S,Math.round(w*Math.min(p||0,100)/100)*S,7*S); };
-  const reset = block => {
-    if (!block || !block.resetsAt) return '';
+  const resetAt = block => {
+    if (!block || !block.resetsAt) return NaN;
     let at = new Date(block.resetsAt).getTime();
     if (!Number.isFinite(at)) {
       const m = block.resetsAt.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/);
       if (m) at = Date.UTC(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +m[6]);
     }
+    return at;
+  };
+  const reset = block => {
+    if (!block || !block.resetsAt) return '';
+    const at = resetAt(block);
     if (!Number.isFinite(at)) return '--:--';
     const minutes = Math.max(0, Math.floor((at - Date.now()) / 60000));
     return Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2,'0');
@@ -302,13 +303,27 @@ function drawPreview() {
   const tokens = value => {if(value<1000)return String(value);if(value<1000000)return value%1000===0?(value/1000)+'k':(value/1000).toFixed(1)+'k';return (value/1000000).toFixed(1)+'m';};
 
   if(screen==='usage') {
-    title('USAGE'); label('LIMIT',14,39,MUTED,10,true);label('USED',106,39,MUTED,10,true);
-    if(options.showResetTime) label('RESET',259,39,MUTED,10,true);
-    const rows = [["5 HOURS",fh]];
-    if(options.show7dPct) rows.push(["7 DAYS",sd]);
-    if(options.show7dOpus) rows.push(["OPUS",so]);
-    rows.forEach((r,i)=>{let y=67+i*32,p=r[1].available?(r[1].utilization||0):0;label(r[0],14,y,MUTED,11,true);label(r[1].available?p+'%':'N/A',106,y,TEXT,11,true);if(options.showProgressBar&&r[1].available)bar(154,y-8,88,p);if(options.showResetTime)label(reset(r[1]),259,y,TEXT,10);});
-    label(live.stale?'STALE DATA':'LIVE DATA',14,158,live.stale?'#fbbf24':GREEN,10,true);return;
+    title('USAGE');
+    const card = (name,b,y) => {
+      const at = resetAt(b), now = Date.now();
+      label(name,14,y+13,MUTED,11,true);
+      if(options.showResetTime&&b.resetsAt){
+        const tz={timeZone:'Asia/Taipei',hourCycle:'h23',hour:'2-digit',minute:'2-digit'};
+        if(Number.isFinite(at)&&at-now>=86400000)Object.assign(tz,{month:'2-digit',day:'2-digit'});
+        const when=Number.isFinite(at)?new Date(at).toLocaleString('en-US',tz).replace(',',''):'--:--';
+        ctx.textAlign='right';label('resets '+when,306,y+13,MUTED,10);
+        const sec=Math.max(0,Math.floor((at-now)/1000));
+        const cd=!Number.isFinite(at)?'--:--':sec>=86400?Math.floor(sec/86400)+'d '+Math.floor(sec%86400/3600)+'h':Math.floor(sec/3600)+':'+String(Math.floor(sec%3600/60)).padStart(2,'0');
+        label(cd,306,y+38,TEXT,11);ctx.textAlign='left';
+      }
+      const p=b.available?(b.utilization||0):0;
+      label(b.available?p+'%':'--',14,y+42,b.available?(p>80?'#f87171':p>60?'#fbbf24':GREEN):MUTED,20,true);
+      if(options.showProgressBar&&b.available)bar(96,y+29,156,p);
+    };
+    card('5 HOURS',fh,26);
+    if(options.show7dPct){ctx.fillStyle='#26303a';ctx.fillRect(14*S,87*S,292*S,1*S);card('7 DAYS',sd,92);}
+    const sc=live.stale?'#fbbf24':GREEN;ctx.fillStyle=sc;ctx.beginPath();ctx.arc(18*S,162*S,3*S,0,7);ctx.fill();
+    label(live.stale?'STALE':'LIVE',26,166,sc,10,true);label('updated '+(live.timestamp||'--:--:--'),76,166,MUTED,10);return;
   }
   if(screen==='sleep'){mascot('sleep');label(new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),172,82,MUTED,32,true);label('Nothing running',172,116,'#57534e',11);return;}
   title(screen.toUpperCase()); mascot(screen==='error'?'error':screen==='offline'?'sleep':'normal');
@@ -370,7 +385,6 @@ static void handleGetSettings(AsyncWebServerRequest* req) {
     doc["showUsagePct"]    = s.showUsagePct;
     doc["showProgressBar"] = s.showProgressBar;
     doc["show7dPct"]       = s.show7dPct;
-    doc["show7dOpus"]      = s.show7dOpus;
     doc["showResetTime"]   = s.showResetTime;
 
     String out;
@@ -485,7 +499,6 @@ static void applySettingsJson(const char* buf, size_t len, AsyncWebServerRequest
         || !validOptionalBool(doc, "showUsagePct", req)
         || !validOptionalBool(doc, "showProgressBar", req)
         || !validOptionalBool(doc, "show7dPct", req)
-        || !validOptionalBool(doc, "show7dOpus", req)
         || !validOptionalBool(doc, "showResetTime", req))
         return;
 
@@ -585,7 +598,6 @@ static void applySettingsJson(const char* buf, size_t len, AsyncWebServerRequest
     if (!doc["showUsagePct"].isNull())    s.showUsagePct    = doc["showUsagePct"].as<bool>();
     if (!doc["showProgressBar"].isNull()) s.showProgressBar = doc["showProgressBar"].as<bool>();
     if (!doc["show7dPct"].isNull())       s.show7dPct       = doc["show7dPct"].as<bool>();
-    if (!doc["show7dOpus"].isNull())      s.show7dOpus      = doc["show7dOpus"].as<bool>();
     if (!doc["showResetTime"].isNull())   s.showResetTime   = doc["showResetTime"].as<bool>();
 
     settingsSave(s);

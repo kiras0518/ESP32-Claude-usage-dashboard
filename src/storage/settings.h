@@ -14,7 +14,7 @@ struct Settings {
     bool     showUsagePct;    // show primary utilization % (5h or 7d)
     bool     showProgressBar;
     bool     show7dPct;       // show 7-day utilization row
-    bool     show7dOpus;      // show 7-day Opus utilization row
+    bool     reservedOpus;    // formerly show7dOpus; kept so the NVS blob layout is unchanged
     bool     showResetTime;   // show next reset time
     uint8_t  schemaVersion;
     // Appended below to preserve the NVS blob layout of earlier configs (no
