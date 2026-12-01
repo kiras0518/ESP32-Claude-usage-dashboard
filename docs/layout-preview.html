@@ -102,13 +102,11 @@
         <div class="tabs" id="screenTabs"></div>
         <div class="field"><label for="project">Project</label><input id="project" type="text" value="ESP32 Dashboard"></div>
         <div class="field"><label for="activeCount">Active count</label><input id="activeCount" type="number" min="1" max="99" value="3"></div>
-        <div class="field"><label for="usage5">5h / 7d / Opus</label><div class="tool-row"><input class="grow" id="usage5" type="range" min="0" max="100" value="73"><span class="val" id="usage5V"></span></div></div>
+        <div class="field"><label for="usage5">5h / 7d 用量</label><div class="tool-row"><input class="grow" id="usage5" type="range" min="0" max="100" value="73"><span class="val" id="usage5V"></span></div></div>
         <div class="field"><label></label><div class="tool-row"><input class="grow" id="usage7" type="range" min="0" max="100" value="42"><span class="val" id="usage7V"></span></div></div>
-        <div class="field"><label></label><div class="tool-row"><input class="grow" id="usageOpus" type="range" min="0" max="100" value="18"><span class="val" id="usageOpusV"></span></div></div>
         <div class="check-grid">
           <label class="chk"><input type="checkbox" id="has5" checked> 5h available</label>
           <label class="chk"><input type="checkbox" id="has7" checked> 7d available</label>
-          <label class="chk"><input type="checkbox" id="hasOpus" checked> Opus available</label>
           <label class="chk"><input type="checkbox" id="hasReset" checked> 有 resetsAt</label>
           <label class="chk"><input type="checkbox" id="stale"> stale</label>
           <label class="chk"><input type="checkbox" id="proxy" checked> Proxy configured</label>
@@ -116,10 +114,12 @@
           <label class="chk"><input type="checkbox" id="showBar" checked> showProgressBar</label>
           <label class="chk"><input type="checkbox" id="showReset" checked> showResetTime</label>
           <label class="chk"><input type="checkbox" id="show7" checked> show7dPct</label>
-          <label class="chk"><input type="checkbox" id="showOpus" checked> show7dOpus</label>
           <label class="chk"><input type="checkbox" id="metrics" checked> metrics available</label>
         </div>
-        <div class="field"><label for="resetText">Reset 倒數</label><input id="resetText" type="text" value="2:15"></div>
+        <div class="field"><label for="reset5At">5h reset 時刻</label><input id="reset5At" type="text" value="18:45"></div>
+        <div class="field"><label for="reset5Cd">5h reset 倒數</label><input id="reset5Cd" type="text" value="2:15"></div>
+        <div class="field"><label for="reset7At">7d reset 時刻</label><input id="reset7At" type="text" value="12/08 18:45"></div>
+        <div class="field"><label for="reset7Cd">7d reset 倒數</label><input id="reset7Cd" type="text" value="7d 2h"></div>
         <div class="field"><label for="elapsed">Elapsed 秒</label><input id="elapsed" type="number" min="0" value="754"></div>
         <div class="field"><label for="tokens">Tokens</label><input id="tokens" type="number" min="0" value="128400"></div>
         <div class="field"><label for="metricsAge">Metrics age</label><input id="metricsAge" type="number" min="0" value="45"></div>
@@ -128,7 +128,7 @@
         <div class="field"><label for="target">Target</label><input id="target" type="text" value="src/display/display.cpp"></div>
         <div class="field"><label for="tasksDone">Tasks</label><div class="tool-row"><input id="tasksDone" type="number" min="0" value="3"><span>/</span><input id="tasksTotal" type="number" min="0" value="8"></div></div>
         <div class="field"><label for="message">Error</label><input id="message" type="text" value="Build command failed with a long diagnostic"></div>
-        <div class="field"><label for="timestamp">Timestamp</label><input id="timestamp" type="text" value="T+00:05:23"></div>
+        <div class="field"><label for="timestamp">更新時間</label><input id="timestamp" type="text" value="14:32:05"></div>
         <div class="row"><label>動畫時間</label><input id="timeline" type="range" min="0" max="6000" step="10" value="0"><span class="val" id="timelineV">0ms</span></div>
         <div class="row"><label>預覽工具</label><label class="chk"><input type="checkbox" id="anim" checked> 播放動畫</label><label class="chk"><input type="checkbox" id="ovOn" checked> 量測框</label></div>
         <div class="row"><label>顯示倍率</label><select id="scale"><option value="1">1×</option><option value="2">2×</option><option value="3" selected>3×</option><option value="4">4×</option></select></div>
@@ -200,6 +200,12 @@ function fillRoundRect(x, y, w, h, r, c, tag) {
   fillRect(x, y + r, w, h - r - r, c, tag);
   fillCircleHelper(x + r, y + h - r - 1, r, 1, w - r - r - 1, c, tag);
   fillCircleHelper(x + r, y + r, r, 2, w - r - r - 1, c, tag);
+}
+function fillCircle(cx, cy, r, c, tag) {
+  for (let y = -r; y <= r; y++) {
+    const span = Math.floor(Math.sqrt(r * r - y * y));
+    fillRect(cx - span, cy + y, span * 2 + 1, 1, c, tag);
+  }
 }
 
 // ── Text: TFT_eSPI font 2 (1bpp), font 4 (RLE) and GFX free fonts ────────
@@ -500,18 +506,19 @@ const DEFAULT_LAYOUTS = {
   working:  { mascotX: 14, mascotY: 78, contentX: 172, rightX: 308, badgeY: 30, targetY: 60, tasksY: 92, barY: 112, elapsedY: 132 },
   done:     { mascotX: 28, mascotY: 78, contentX: 172, rightX: 308, titleY: 42, timeY: 88, tasksY: 110 },
   stopped:  { mascotX: 28, mascotY: 78, contentX: 172, titleY: 38, messageY: 82 },
-  usage:    { labelX: 14, usedX: 122, barX: 142, barW: 100, resetX: 306, headingY: 30, row1Y: 58, row2Y: 91, rowGap: 33, footerY: 154 },
+  usage:    { labelX: 14, resetX: 306, pctX: 14, barX: 96, barW: 156, row1Y: 26, dividerX: 14, dividerY: 87, dividerW: 292, row2Y: 92, footerDotX: 18, footerTextX: 26, updatedX: 76, footerY: 155 },
   offline:  { mascotX: 28, mascotY: 78, contentX: 172, titleY: 44, messageY: 84, usageY: 108 },
   sleep:    { mascotX: 28, mascotY: 78, contentX: 172, clockY: 34, messageY: 108 }
 };
 const layouts = Object.fromEntries(Object.entries(DEFAULT_LAYOUTS).map(([k, v]) => [k, { ...v }]));
 const LAYOUT_NAMES = {
   mascotX:'吉祥物 X', mascotY:'吉祥物 Y', contentX:'內容 X', rightX:'右對齊 X',
-  labelX:'標籤 X', usedX:'用量 X', resetX:'Reset X', labelY:'標籤 Y', pctY:'百分比中心 Y',
+  labelX:'標籤 X', resetX:'Reset X', pctX:'百分比 X', labelY:'標籤 Y', pctY:'百分比中心 Y',
   barX:'進度條 X', barY:'進度條 Y', barW:'進度條寬', resetY:'Reset Y', staleX:'Stale X', staleY:'Stale Y',
   titleY:'標題 Y', elapsedY:'Elapsed Y', tokensY:'Tokens Y', modelY:'Model Y', badgeY:'Badge Y',
   targetY:'Target Y', tasksY:'Tasks Y', timeY:'Time Y', messageY:'訊息 Y', usageY:'用量 Y',
-  headingY:'欄名 Y', row1Y:'第一列 Y', row2Y:'第二列 Y', rowGap:'列距', footerY:'Footer Y',
+  row1Y:'5h 卡片 Y', row2Y:'7d 卡片 Y', dividerX:'分隔線 X', dividerY:'分隔線 Y', dividerW:'分隔線寬',
+  footerDotX:'狀態點 X', footerTextX:'狀態文字 X', updatedX:'更新文字 X', footerY:'Footer Y',
   clockY:'時鐘 Y'
 };
 const lp = key => layouts[currentScreen][key];
@@ -589,11 +596,12 @@ const hop=(t,period,height)=>-Math.round(Math.max(0,Math.sin((t%period)/period*M
 
 const sample = () => ({
   project:el('project').value, activeCount:+el('activeCount').value||1,
-  u5:+el('usage5').value, u7:+el('usage7').value, uo:+el('usageOpus').value,
-  has5:el('has5').checked, has7:el('has7').checked, hasOpus:el('hasOpus').checked, hasReset:el('hasReset').checked,
+  u5:+el('usage5').value, u7:+el('usage7').value,
+  has5:el('has5').checked, has7:el('has7').checked, hasReset:el('hasReset').checked,
   stale:el('stale').checked, proxy:el('proxy').checked, showPct:el('showPct').checked, showBar:el('showBar').checked,
-  showReset:el('showReset').checked, show7:el('show7').checked, showOpus:el('showOpus').checked, metrics:el('metrics').checked,
-  reset:el('resetText').value, elapsed:+el('elapsed').value||0, tokens:+el('tokens').value||0, metricsAge:+el('metricsAge').value||0,
+  showReset:el('showReset').checked, show7:el('show7').checked, metrics:el('metrics').checked,
+  reset5At:el('reset5At').value, reset5Cd:el('reset5Cd').value, reset7At:el('reset7At').value, reset7Cd:el('reset7Cd').value,
+  elapsed:+el('elapsed').value||0, tokens:+el('tokens').value||0, metricsAge:+el('metricsAge').value||0,
   model:el('model').value, tool:el('tool').value, target:el('target').value, done:+el('tasksDone').value||0,
   total:+el('tasksTotal').value||0, message:el('message').value, timestamp:el('timestamp').value, t:+el('timeline').value||0
 });
@@ -619,7 +627,7 @@ function drawIdle(s){
   drawGuy(lp('mascotX'),lp('mascotY'),3,pose); const has=s.has5||s.has7, pct=s.has5?s.u5:s.u7;
   if(s.showPct){drawText(s.has5?'5h usage':'7d usage',lp('contentX'),lp('labelY'),C.COL_MUTED,'TC',2,'label');const value=has?`${pct}%`:'--';drawGfxMC(value,lp('contentX'),lp('pctY'),'24',has?usageColor(pct):C.COL_MUTED,C.COL_BG,'pct');}
   if(s.showBar&&has)usageBar(lp('barX'),lp('barY'),lp('barW'),pct);
-  if(s.showReset&&s.hasReset)drawText(`reset in ${s.reset}`,lp('contentX'),lp('resetY'),C.COL_MUTED,'TC',2,'reset');
+  if(s.showReset&&s.hasReset)drawText(`reset in ${s.reset5Cd}`,lp('contentX'),lp('resetY'),C.COL_MUTED,'TC',2,'reset');
   if(s.stale)drawText('STALE',lp('staleX'),lp('staleY'),C.COL_AMBER,'TL',2,'stale'); buttonTabs('Usage','Sleep');
 }
 function drawThinking(s){
@@ -643,14 +651,25 @@ function drawStopped(s){
   topBar('STOPPED',s);const shake=s.t%2200<450?(Math.floor(s.t/70)%2?3:-3):0,f=drawGuy(lp('mascotX')+shake,lp('mascotY'),3,{eyes:E_X,aL:A_DOWN,aR:A_DOWN,by:1});sweatDrop(f,33,-3);
   drawText('Stopped',lp('contentX'),lp('titleY'),C.COL_RED,'TL',4,'title');drawText(fitText(s.message||'Claude Code stopped',136),lp('contentX'),lp('messageY'),C.COL_MUTED,'TL',2,'message');buttonTabs('Dismiss','Dismiss');
 }
-function detailRow(label,pct,available,y,s,tag){
-  drawText(label,lp('labelX'),y,C.COL_MUTED,'TL',2,`${tag}Label`);drawText(available?`${pct}%`:'N/A',lp('usedX'),y,available?usageColor(pct):C.COL_MUTED,'TR',2,`${tag}Pct`);
-  if(s.showBar&&available)usageBar(lp('barX'),y+4,lp('barW'),pct,`${tag}Bar`);if(s.showReset&&s.hasReset)drawText(s.reset,lp('resetX'),y,C.COL_TEXT,'TR',2,`${tag}Reset`);
+function usageCard(label,pct,available,y,s,tag,resetAt,countdown){
+  drawText(label,lp('labelX'),y,C.COL_MUTED,'TL',2,`${tag}Label`);
+  if(s.showReset&&s.hasReset)drawText(`resets ${resetAt||'--:--'}`,lp('resetX'),y,C.COL_MUTED,'TR',2,`${tag}ResetAt`);
+  drawText(available?`${pct}%`:'--',lp('pctX'),y+20,available?usageColor(pct):C.COL_MUTED,'TL',4,`${tag}Pct`);
+  if(s.showBar&&available)usageBar(lp('barX'),y+29,lp('barW'),pct,`${tag}Bar`);
+  if(s.showReset&&s.hasReset)drawText(countdown||'--:--',lp('resetX'),y+25,C.COL_TEXT,'TR',2,`${tag}Countdown`);
 }
 function drawUsage(s){
-  topBar('USAGE',s);drawText('LIMIT',lp('labelX'),lp('headingY'),C.COL_MUTED,'TL',2,'heading');drawText('USED',lp('usedX'),lp('headingY'),C.COL_MUTED,'TR',2,'heading');if(s.showReset)drawText('RESET',lp('resetX'),lp('headingY'),C.COL_MUTED,'TR',2,'heading');
-  detailRow('5 HOURS',s.u5,s.has5,lp('row1Y'),s,'five');let y=lp('row2Y');if(s.show7){detailRow('7 DAYS',s.u7,s.has7,y,s,'seven');y+=lp('rowGap');}if(s.showOpus)detailRow('OPUS',s.uo,s.hasOpus,y,s,'opus');
-  drawText(s.stale?'STALE DATA':'LIVE DATA',lp('labelX'),lp('footerY'),s.stale?C.COL_AMBER:C.COL_GREEN,'TL',2,'footer');drawText(s.timestamp,242,lp('footerY'),C.COL_MUTED,'TR',2,'timestamp');buttonTabs('Back','Sleep');
+  topBar('USAGE',s);
+  usageCard('5 HOURS',s.u5,s.has5,lp('row1Y'),s,'five',s.reset5At,s.reset5Cd);
+  if(s.show7){
+    fillRect(lp('dividerX'),lp('dividerY'),lp('dividerW'),1,C.COL_TRACK,'divider');
+    usageCard('7 DAYS',s.u7,s.has7,lp('row2Y'),s,'seven',s.reset7At,s.reset7Cd);
+  }
+  const stateColor=s.stale?C.COL_AMBER:C.COL_GREEN;
+  fillCircle(lp('footerDotX'),162,3,stateColor,'stateDot');
+  drawText(s.stale?'STALE':'LIVE',lp('footerTextX'),lp('footerY'),stateColor,'TL',2,'state');
+  drawText(`updated ${s.timestamp||'--:--:--'}`,lp('updatedX'),lp('footerY'),C.COL_MUTED,'TL',2,'updated');
+  buttonTabs('Back','Sleep');
 }
 function drawOffline(s){topBar('OFFLINE',s);const f=drawGuy(lp('mascotX'),lp('mascotY'),3,{eyes:E_CLOSED,aL:A_DOWN,aR:A_DOWN,by:Math.floor(s.t/1500)%2});zzz(f,32,-6,s.t);drawText('Proxy offline',lp('contentX'),lp('titleY'),C.COL_AMBER,'TL',4,'title');drawText('Keeping last usage',lp('contentX'),lp('messageY'),C.COL_MUTED,'TL',2,'message');if(s.has5)drawText(`5h  ${s.u5}%`,lp('contentX'),lp('usageY'),C.COL_TEXT,'TL',2,'usage');buttonTabs('Usage','Sleep');}
 function drawSleep(s){const f=drawGuy(lp('mascotX'),lp('mascotY'),3,{eyes:E_CLOSED,aL:A_DOWN,aR:A_DOWN,by:Math.floor(s.t/1500)%2,col:0x6A06});zzz(f,32,-6,s.t);drawText('12:34',lp('contentX'),lp('clockY'),C.COL_MUTED,'TL',7,'clock');drawText('Nothing running',lp('contentX'),lp('messageY'),0x4A48,'TL',2,'message');buttonTabs(null,'Wake');}
@@ -682,7 +701,7 @@ function buildCoordinateSummary(){
 function render(){
   const s=sample();ink={};fb.fill(C.COL_BG);DRAWERS[currentScreen](s);blitCurrent();drawOverlay();updateMeasurements();buildCoordinateSummary();
   el('previewTitle').textContent=`即時預覽 · ${SCREEN_LABELS[currentScreen]}`;el('timelineV').textContent=`${s.t}ms`;
-  ['usage5','usage7','usageOpus'].forEach(id=>el(id+'V').textContent=el(id).value+'%');const scale=+el('scale').value;el('cap').textContent=`320×170 · ${scale}× 顯示約 ${320*scale}×${170*scale}px · 1 格 = 1 個實際像素`;
+  ['usage5','usage7'].forEach(id=>el(id+'V').textContent=el(id).value+'%');const scale=+el('scale').value;el('cap').textContent=`320×170 · ${scale}× 顯示約 ${320*scale}×${170*scale}px · 1 格 = 1 個實際像素`;
 }
 function selectScreen(name){currentScreen=name;document.querySelectorAll('#screenTabs button').forEach(b=>b.classList.toggle('active',b.dataset.screen===name));buildCoordinateEditor();render();}
 
